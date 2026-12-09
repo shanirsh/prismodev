@@ -50,6 +50,25 @@
 Do not describe the entire research roadmap as validated or production complete.
 The runnable infrastructure is a foundation for collecting the missing evidence.
 
+## First paid smoke trial (December 8, 2026)
+
+The `ant` smoke adapter ran the synthetic Claude-paths diagnostic task once per
+arm on `claude-sonnet-5-5`. Two adapter bugs were found and fixed first: the
+runner rejected every undated current Claude model ID, and current models
+return HTTP 400 for forced `tool_choice`, so the diagnostic is now seeded into
+the conversation instead of forced.
+
+| Arm | Agent completed | Independent grade | Requests | Uncached input | Output |
+|---|---|---|---|---|---|
+| baseline | yes | pass | 7 | 354,134 | 1,192 |
+| shield | yes | pass | 9 | 52,553 | 1,806 |
+
+One synthetic pair with a deliberately noisy diagnostic: this shows the
+pipeline and shield delivery work end to end against a real model. It is not
+representative savings evidence, has no interval, and request coverage is
+unknown (`ant` responses, not provider-reconciled). Cost is unknown because no
+versioned rate card was supplied.
+
 ## Latest local verification
 
 - Full CLI test suite passed after adding help-before-dispatch coverage for all
