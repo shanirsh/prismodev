@@ -95,3 +95,56 @@ test('ant adapter records responses and shields tool results only in treatment',
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   }
 });
+
+test('diagnostic is seeded into the first request without forced tool_choice', () => {
+  const diagnostic = 'FAIL: fixture\n' + 'TRACE noise\n'.repeat(12000);
+  for (const mode of ['off', 'on']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prismo-ant-diag-'));
+    try {
+      const bodies = [];
+      const bin = path.join(root, 'fake-ant.sh');
+      // Records the exact request body ant would send, then answers end_turn.
+      fs.writeFileSync(bin, `#!/bin/sh\ncat > "${root}/body-$$.json"\n` +
+        `echo '{"id":"m","model":"claude-fixture","stop_reason":"end_turn","content":[],"usage":{"input_tokens":1,"output_tokens":1}}'\n`, { mode: 0o755 });
+      const previous = process.env.PRISMO_ANT_BINARY;
+      process.env.PRISMO_ANT_BINARY = bin;
+      const trace = [];
+      try {
+        assert.equal(run({ root, ledger: path.join(root, 'usage.jsonl'), model: 'claude-fixture', prompt: 'p', mode,
+          diagnostic, maxTurns: 12, execute: () => 'unused', trace: e => trace.push(e) }), 0);
+      } finally {
+        if (previous === undefined) delete process.env.PRISMO_ANT_BINARY; else process.env.PRISMO_ANT_BINARY = previous;
+      }
+      for (const f of fs.readdirSync(root).filter(f => f.startsWith('body-'))) bodies.push(JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')));
+      assert.equal(bodies.length, 1);
+      const [body] = bodies;
+      assert.equal(body.tool_choice, undefined);
+      assert.ok(body.tools.some(t => t.name === 'pilot_diagnostic'));
+      assert.equal(body.messages[1].content[0].name, 'pilot_diagnostic');
+      const delivered = body.messages[2].content[0].content;
+      if (mode === 'off') assert.equal(delivered, diagnostic);
+      else assert.match(delivered, /Prismo captured/);
+      const event = trace.find(e => e.type === 'tool');
+      assert.equal(event.name, 'pilot_diagnostic');
+      assert.equal(event.deliveredBytes < event.rawBytes, mode === 'on');
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test('repeat diagnostic calls are refused after seeding', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prismo-ant-diag2-'));
+  try {
+    let turns = 0;
+    run({ root, ledger: path.join(root, 'usage.jsonl'), model: 'm', prompt: 'p', mode: 'off', diagnostic: 'FAIL x',
+      execute: () => 'unused', request: ({ messages }) => {
+        const base = { model: 'm', usage: { input_tokens: 1, output_tokens: 1 } };
+        if (++turns === 1) return { ...base, stop_reason: 'tool_use',
+          content: [{ type: 'tool_use', id: 'again', name: 'pilot_diagnostic', input: {} }] };
+        const result = messages.at(-1).content[0];
+        assert.equal(result.is_error, true);
+        assert.match(result.content, /already delivered/);
+        return { ...base, stop_reason: 'end_turn' };
+      } });
+    assert.equal(turns, 2);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

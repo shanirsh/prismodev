@@ -87,17 +87,22 @@ function toolExecutor(root) {
   };
 }
 
-function antRequest({ model, messages, maxTokens, diagnostic, forceDiagnostic, finalTurn }) {
+function antRequest({ model, messages, maxTokens, diagnostic, finalTurn }) {
+  // Forced tool_choice ("tool"/"any") is rejected by current Claude models, so the
+  // diagnostic is seeded into the conversation instead of forced.
   const body = JSON.stringify({
     model, messages, tools: diagnostic ? [...tools, diagnosticTool] : tools, max_tokens: maxTokens,
-    ...(forceDiagnostic ? { tool_choice: { type: 'tool', name: diagnosticTool.name } } :
-      finalTurn ? { tool_choice: { type: 'none' } } : {}),
+    ...(finalTurn ? { tool_choice: { type: 'none' } } : {}),
   });
   if (Buffer.byteLength(body) > 240000) throw new Error('Request exceeds pilot byte limit');
   const result = spawnSync(process.env.PRISMO_ANT_BINARY || 'ant', ['--format', 'json', 'messages', 'create'], {
     input: body, encoding: 'utf8', timeout: 30000, maxBuffer: 4 * 1024 * 1024, cwd: osHome(),
   });
-  if (result.status !== 0) throw new Error(`ant request failed (${result.error?.code || result.status}); check login and model access`);
+  if (result.status !== 0) {
+    // Surface ant's own reason (credentials masked) instead of a generic hint.
+    const detail = String(result.stderr || result.stdout || '').replace(/sk-ant-[A-Za-z0-9_-]+/g, '[redacted]').trim().slice(0, 400);
+    throw new Error(`ant request failed (${result.error?.code || result.status}); check login and model access${detail ? ': ' + detail : ''}`);
+  }
   return JSON.parse(result.stdout);
 }
 
@@ -108,13 +113,39 @@ function run({ root, ledger, prompt, model, mode, request = antRequest, execute 
     '\nMake the smallest source fix. Use targeted reads and tests. Once the patch is ready for grading, stop calling tools and briefly report what changed. An independent grader runs after you finish.' }];
   const seen = new Set();
   let appliedEdits = 0;
+  const deliver = (call, turn) => {
+    let output, is_error = false;
+    try {
+      if (call.name === diagnosticTool.name && diagnostic) {
+        if (turn !== 0) throw new Error('Diagnostic already delivered; use the previous result or its capture path');
+        output = diagnostic;
+      } else output = execute(call.name, call.input);
+    }
+    catch (error) { output = error.message; is_error = true; }
+    if (!is_error && call.name === 'replace_text') appliedEdits++;
+    const bounded = Buffer.byteLength(output) > 150000 ? Buffer.from(output).subarray(0, 150000).toString() + '\n[tool output capped]' : output;
+    const result = transform({ input: [{ type: 'function_call_output', call_id: call.id, output: bounded }] }, root, mode, seen);
+    // Normalize the generated capture link only, never the original tool output.
+    const delivered = result.input[0].output;
+    const content = delivered === bounded ? bounded :
+      delivered.replace('\nFull output: ' + root + path.sep, '\nFull output: ');
+    trace({ turn, type: 'tool',
+      name: [...tools, diagnosticTool].some(tool => tool.name === call.name) ? call.name : 'unknown',
+      failed: is_error, rawBytes: Buffer.byteLength(output), deliveredBytes: Buffer.byteLength(content) });
+    return { type: 'tool_result', tool_use_id: call.id, content, is_error };
+  };
+  if (diagnostic) {
+    // Deterministic first-step delivery through the same shielding path as any tool result.
+    const call = { type: 'tool_use', id: 'toolu_prismo_diagnostic', name: diagnosticTool.name, input: {} };
+    messages.push({ role: 'assistant', content: [call] });
+    messages.push({ role: 'user', content: [deliver(call, 0)] });
+  }
   for (let i = 0; i < maxTurns; i++) {
     const requestId = randomUUID();
     const started = performance.now();
     let response;
     try {
-      response = request({ model, messages, maxTokens: 1800, diagnostic,
-        forceDiagnostic: i === 0 && Boolean(diagnostic), finalTurn: i === maxTurns - 1 });
+      response = request({ model, messages, maxTokens: 1800, diagnostic, finalTurn: i === maxTurns - 1 });
     } finally {
       fs.appendFileSync(ledger, JSON.stringify({
         provider: 'anthropic', requestId, responseId: response?.id, model: response?.model || model,
@@ -129,27 +160,7 @@ function run({ root, ledger, prompt, model, mode, request = antRequest, execute 
     const calls = response.content?.filter(block => block.type === 'tool_use') || [];
     if (response.stop_reason !== 'tool_use' || !calls.length || calls.length > 4 || i === maxTurns - 1) break;
     messages.push({ role: 'assistant', content: response.content });
-    messages.push({ role: 'user', content: calls.map(call => {
-      let output, is_error = false;
-      try {
-        if (call.name === diagnosticTool.name && diagnostic) {
-          if (i !== 0) throw new Error('Diagnostic already delivered; use the previous result or its capture path');
-          output = diagnostic;
-        } else output = execute(call.name, call.input);
-      }
-      catch (error) { output = error.message; is_error = true; }
-      if (!is_error && call.name === 'replace_text') appliedEdits++;
-      const bounded = Buffer.byteLength(output) > 150000 ? Buffer.from(output).subarray(0, 150000).toString() + '\n[tool output capped]' : output;
-      const result = transform({ input: [{ type: 'function_call_output', call_id: call.id, output: bounded }] }, root, mode, seen);
-      // Normalize the generated capture link only, never the original tool output.
-      const delivered = result.input[0].output;
-      const content = delivered === bounded ? bounded :
-        delivered.replace('\nFull output: ' + root + path.sep, '\nFull output: ');
-      trace({ turn: i + 1, type: 'tool',
-        name: [...tools, diagnosticTool].some(tool => tool.name === call.name) ? call.name : 'unknown',
-        failed: is_error, rawBytes: Buffer.byteLength(output), deliveredBytes: Buffer.byteLength(content) });
-      return { type: 'tool_result', tool_use_id: call.id, content, is_error };
-    }) });
+    messages.push({ role: 'user', content: calls.map(call => deliver(call, i + 1)) });
     if (i >= 2 && i < maxTurns - 2) messages.at(-1).content.push({
       type: 'text', text: `Tool rounds remaining: ${maxTurns - i - 2}. Successful source edits: ${appliedEdits}. ` +
         (appliedEdits ? 'Verify your change with a targeted test.' :
