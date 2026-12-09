@@ -77,6 +77,7 @@ test("usage summary reads exact Claude Code message usage from local JSONL", () 
     const payload = getUsageSummary({ tool: "claude", cwd: root, limit: 1 });
     assert.equal(payload.sessions[0].tool, "claude-code");
     assert.equal(payload.sessions[0].exactTotalTokens, 100);
+    assert.equal(payload.sessions[0].displayTokens, 70);
     assert.equal(payload.sessions[0].exactAvailable, true);
     assert.equal(payload.sessions[0].confidence, "exact-local-log");
   } finally {

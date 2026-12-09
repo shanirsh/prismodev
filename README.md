@@ -6,7 +6,9 @@
 
 Token observability and verification for AI coding agents.
 
-Prismo reads your local Codex, Claude Code, and Cursor sessions to show where tokens are wasted, by cause, repo, and session, then verifies whether any fix actually reduced usage in later sessions instead of trusting a benchmark. Compression, routing, and context tools are fixes; Prismo is the measurement and verification layer above them. Runs locally, so no code, prompts, or output leave your machine.
+Prismo reads local coding-agent sessions to report usage and identify possible inefficiencies. Heuristics do not prove waste, and before/after trends do not establish causal savings. The v2 evaluation runner compares controlled task outcomes and provider accounting. No experimentally validated savings are currently claimed. Local analysis stays local; running a remote coding agent sends that agent's inputs to its provider.
+
+See [the v2 evaluation protocol](docs/v2-evaluation.md) for experiment commands, evidence requirements, and outstanding external validation.
 
 ```bash
 npx getprismo protect
@@ -33,12 +35,14 @@ Prismo turns those patterns into controls, then measures the result.
 
 ## What Gets Measured
 
-The launch report is built around proof, not vibes:
+Keep these evidence categories separate:
 
-- **Verified saved**: tokens and dollars saved after later sessions prove waste dropped
-- **Live prevented**: estimated tokens blocked before they entered context
+- **Observed usage**: provider or local-log counters with source and coverage
+- **Estimated waste**: uncalibrated heuristic signals, not measured unnecessary work
+- **Directly withheld context**: tool-boundary output measurements, not provider savings
+- **Validated savings**: unavailable until controlled outcome trials establish benefit
 - **Proactivity**: live detections, interventions, and loop stops while coding
-- **Still measuring**: interventions waiting for enough later sessions to verify impact
+- **Still measuring**: observational trends pending independent outcome evaluation
 - **Top cause**: the waste pattern causing the most damage
 
 ```bash
@@ -49,7 +53,7 @@ Example output:
 
 ```text
 Prismo controlled 21 AI coding session(s) over 7 day(s).
-Verified saved: ~0 tokens / $0.00.
+Experimentally validated savings: not established.
 Live prevented: ~0 tokens / $0.00 estimated.
 Proactivity: 2 live control event(s), 65 intervention(s) or loop stop(s).
 Interventions: 65 completed, 0 verified improved, 3 still measuring.

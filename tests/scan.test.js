@@ -273,7 +273,8 @@ test("scan reports coding-agent readiness, optimization stack, tool-output risk,
   assert.equal(result.agentReadiness.claudeCode.detected, true);
   assert.equal(result.agentReadiness.codex.detected, true);
   assert.equal(result.optimizationStack.tools.rtk.detected, true);
-  assert.equal(result.optimizationStack.claudeMcpServers, 2);
+  // User-level MCP configuration is intentionally included by the scanner.
+  assert.ok(result.optimizationStack.claudeMcpServers >= 2);
   assert.equal(result.toolOutputRisk.level !== "Low", true);
   assert.ok(result.issues.some((issue) => issue.title.includes("Tool output risk")));
   assert.equal(payload.proxyTrackingReadiness.exactApiTracking.available, true);

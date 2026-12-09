@@ -218,15 +218,15 @@ test("planner survives a usage-summary failure", () => {
   assert.equal(result.decision, null);
 });
 
-test("fleet priors start a first repair aggressive when mild rarely works", () => {
+test("validated fleet priors start a first repair aggressive when mild rarely works", () => {
   const { planner } = plannerWith([
     session(1 * HOUR, 200000, 60000, "tool-output-flood"),
   ]);
 
   const result = planner.plan(tempDir(), {
     fleetPriors: [
-      { cause: "tool-output-flood", tier: "mild", attempts: 12, improved: 3, improveRate: 0.25 },
-      { cause: "tool-output-flood", tier: "aggressive", attempts: 8, improved: 6, improveRate: 0.75 },
+      { cause: "tool-output-flood", tier: "mild", attempts: 12, improved: 3, improveRate: 0.25, evidence: 'controlled-outcome-trial', correctnessPassed: true, experimentId: 'fixture' },
+      { cause: "tool-output-flood", tier: "aggressive", attempts: 8, improved: 6, improveRate: 0.75, evidence: 'controlled-outcome-trial', correctnessPassed: true, experimentId: 'fixture' },
     ],
   });
 
