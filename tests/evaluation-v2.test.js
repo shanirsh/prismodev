@@ -6,7 +6,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { reconcile, normalize } = require('../lib/prismo-dev/usage-ledger');
 const { detect, calibrate } = require('../lib/prismo-dev/waste-signals');
-const { run, analyze } = require('../lib/prismo-dev/evaluation');
+const { run, analyze, isPinnedClaudeModel } = require('../lib/prismo-dev/evaluation');
 
 test('provider-metered pilot rejects incomplete launch configuration before creating artifacts', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prismo-launch-'));
@@ -235,5 +235,27 @@ test('experiment review binds exact artifacts and rejects missing trials', () =>
     assert.throws(() => review(root, reviewFile), /hashes/);
     fs.writeFileSync(reviewFile, JSON.stringify({ ...assessment, resultsHash: digest(incomplete) }));
     assert.throws(() => review(root, reviewFile), /missing assigned trials/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Claude pilots accept pinned model IDs with or without dates and reject aliases', () => {
+  for (const id of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-4-5-20251101']) {
+    assert.equal(isPinnedClaudeModel(id), true, id);
+  }
+  for (const id of ['claude-opus-4-5-latest', 'claude-3-7-sonnet-latest', 'gpt-5', 'opus', '', undefined, 'claude-', 'claude-opus 5', 'claude-Opus-5']) {
+    assert.equal(isPinnedClaudeModel(id), false, String(id));
+  }
+});
+
+test('ant pilot rejects alias models before running trials', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prismo-ant-model-'));
+  try {
+    const manifest = {
+      id: 'ant', antAccounting: true, seed: 1, trials: 1, model: 'claude-opus-4-5-latest',
+      arms: [{ id: 'baseline' }],
+      tasks: [{ id: 'task', repo: 'unused', commit: 'a'.repeat(40), timeoutMs: 100, agent: ['unused'], grade: ['unused'] }],
+    };
+    assert.throws(() => run(manifest, path.join(root, 'out')), /pinned Claude model ID/);
+    assert.equal(fs.existsSync(path.join(root, 'out')), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

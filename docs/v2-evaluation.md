@@ -85,7 +85,8 @@ Claude enforcement arms instead of silently running them without enforcement.
 The API-only smoke adapter (`bin/prismo-eval-ant.js`) uses the active
 `ant` profile. It does not require Claude Code or a separately exported key.
 A manifest with `antAccounting: true` must use one task, one trial, baseline
-and shield arms, and a dated Claude model. The runner allows at most six CLI
+and shield arms, and a pinned Claude model ID (dated or undated, never a
+`-latest` alias). The runner allows at most six CLI
 calls per attempt with a 1,800-output-token request limit and a request-size
 limit. These are not a dollar cap. It records usage from each returned
 Messages response but does not certify internal CLI retry coverage. The
@@ -103,7 +104,7 @@ it does not pin the full transitive runtime or replace freezing the protocol.
 For an exploratory Claude Code pilot, generate the historical manifest with
 `PRISMO_HISTORY_AGENT=claude node bin/prismo-eval-history.js <fresh-output-directory>`.
 Install Claude Code or set `PRISMO_CLAUDE_BINARY`, export `ANTHROPIC_API_KEY`,
-and set the manifest's `model` to an available dated Claude model and
+and set the manifest's `model` to an available pinned Claude model ID and
 `attemptBudgetUsd` to a positive per-attempt Claude Code budget. Start with
 one task and one trial in both arms. The CLI budget is not an invoice cap.
 Only use trusted tasks in a properly isolated environment: the child receives
