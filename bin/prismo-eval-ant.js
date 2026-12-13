@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { performance } = require('node:perf_hooks');
-const { transform } = require('../lib/prismo-dev/native-shield');
+const { transform, confirmDelivered } = require('../lib/prismo-dev/native-shield');
 
 const string = { type: 'string' };
 const tool = (name, description, properties, required = Object.keys(properties)) => ({
@@ -112,6 +112,7 @@ function run({ root, ledger, prompt, model, mode, request = antRequest, execute 
   const messages = [{ role: 'user', content: prompt +
     '\nMake the smallest source fix. Use targeted reads and tests. Once the patch is ready for grading, stop calling tools and briefly report what changed. An independent grader runs after you finish.' }];
   const seen = new Set();
+  const pending = [];
   let appliedEdits = 0;
   const deliver = (call, turn) => {
     let output, is_error = false;
@@ -124,7 +125,7 @@ function run({ root, ledger, prompt, model, mode, request = antRequest, execute 
     catch (error) { output = error.message; is_error = true; }
     if (!is_error && call.name === 'replace_text') appliedEdits++;
     const bounded = Buffer.byteLength(output) > 150000 ? Buffer.from(output).subarray(0, 150000).toString() + '\n[tool output capped]' : output;
-    const result = transform({ input: [{ type: 'function_call_output', call_id: call.id, output: bounded }] }, root, mode, seen);
+    const result = transform({ input: [{ type: 'function_call_output', call_id: call.id, output: bounded }] }, root, mode, seen, pending);
     // Normalize the generated capture link only, never the original tool output.
     const delivered = result.input[0].output;
     const content = delivered === bounded ? bounded :
@@ -154,6 +155,7 @@ function run({ root, ledger, prompt, model, mode, request = antRequest, execute 
         durationMs: performance.now() - started,
       }) + '\n', { mode: 0o600 });
     }
+    confirmDelivered(root, mode, seen, pending);
     if (response.model !== model) throw new Error('Provider resolved an unexpected model');
     trace({ turn: i + 1, type: 'response', stopReason: response.stop_reason });
     if (response.stop_reason === 'end_turn') return 0;

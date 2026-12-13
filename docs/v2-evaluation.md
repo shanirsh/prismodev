@@ -46,6 +46,26 @@ This checks the receipt age and content hash and records tool-boundary delivery.
 Generation alone no longer qualifies as observed context treatment. Delivery is
 still not proof that the model understood or used the supplied content.
 
+## Treatment exposure
+
+Each trial keeps its assigned arm and records `exposure` per control:
+
+| Status | Meaning |
+|---|---|
+| `not-assigned` | The control was off |
+| `not-triggered` | Configured, but nothing qualified |
+| `not-applied` | Evaluated, but the output was not reduced |
+| `would-apply` | Shadow mode only; the agent received the original |
+| `applied-not-delivered` | Transformed, but no successful provider response followed |
+| `delivered` | The change reached the agent or provider |
+
+`treatmentObserved` is true only when every control set to `on` or `shadow` is
+`delivered`, so shadow arms are never observed treatment. It is `null` for an
+untreated baseline; cloud uploads send `false` there. `exposedAttempts` counts
+trials with delivery. Trials without exposure stay in the assigned arm and its
+costs. Results written before these fields existed remain readable but are held
+with `legacy-exposure-evidence`. Delivery is not evidence of benefit.
+
 ## Experiment sequence
 
 For the exploratory eight-task historical pilot, run
