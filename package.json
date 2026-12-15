@@ -1,7 +1,7 @@
 {
   "name": "getprismo",
   "version": "0.1.67",
-  "description": "Local AI coding workflow scanner for Codex, Claude Code, Cursor, and token-waste diagnostics.",
+  "description": "Trim noisy tool output and diagnose token waste in Claude Code, Codex and Cursor workflows.",
   "license": "MIT",
   "homepage": "https://github.com/shanirsh/prismodev#readme",
   "repository": {

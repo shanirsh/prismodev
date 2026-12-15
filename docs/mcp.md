@@ -1,6 +1,6 @@
-# PrismoDev MCP
+# Prismo MCP
 
-PrismoDev can run as a local MCP server so compatible coding agents can inspect token waste, run noisy commands through shield, search stored output, and request scoped context without pasting huge logs into chat.
+Prismo can run as a local MCP server so compatible coding agents can inspect token waste, run noisy commands through shield, search stored output, and request scoped context without pasting huge logs into chat.
 
 ## Start
 
@@ -10,7 +10,7 @@ npx getprismo mcp /path/to/your/repo
 
 ## Doctor
 
-Before adding PrismoDev to a client, validate the local MCP surface:
+Before adding Prismo to a client, validate the local MCP surface:
 
 ```bash
 npx getprismo mcp doctor /path/to/your/repo

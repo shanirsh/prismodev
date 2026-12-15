@@ -53,7 +53,7 @@ test("doctor command safely optimizes repo and reports before/after payoff", () 
   );
 
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.includes("PrismoDev Doctor"));
+  assert.ok(result.stdout.includes("Prismo Doctor"));
   assert.ok(result.stdout.includes("Before:"));
   assert.ok(result.stdout.includes("After:"));
   assert.ok(result.stdout.includes("Estimated exposed context reduction"));

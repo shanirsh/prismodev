@@ -1,4 +1,6 @@
-# prismodev
+# Prismo CLI
+
+Start with `prismo shield -- npm test` or `prismo doctor --dry-run`. Use `prismo help --all` for the complete command list. Historical output below illustrates past versions, not measured savings.
 
 [![npm version](https://img.shields.io/npm/v/getprismo.svg)](https://www.npmjs.com/package/getprismo)
 [![npm downloads](https://img.shields.io/npm/dw/getprismo.svg)](https://www.npmjs.com/package/getprismo)
@@ -47,14 +49,14 @@ optional bridge     npx getprismo bridge
 **protect** turns on safe fixes, context packs, Claude runtime enforcement, and the connector when connected.
 **repair** runs the targeted fix for one waste cause; `repair auto` lets the planner pick.
 **enforce** turns the context firewall into actual runtime enforcement via Claude Code hooks.
-**digest** prints the launch report: verified saved tokens/dollars first, live prevention clearly labeled as estimated, ready to post or paste into Slack.
+**digest** summarizes recent activity and estimated waste signals.
 **guard** runs live guardrails, context throttle, rescue prompts, context firewall, and dashboard-ready prevention events.
 **watch** monitors context pressure live and is the lower-level diagnostic view behind guard.
 **receipt** explains what repeated, what output dominated, what artifacts leaked, what likely influenced the run, and a heuristic context-efficiency score.
 **replay** reconstructs why a session went sideways and prints a recovery prompt.
 **shield** runs noisy commands without dumping full output back into the agent context.
 **agent** connects Prismo Cloud to your local repo so dashboard actions can safely run on this machine.
-**mcp** exposes PrismoDev as local tools so compatible agents can scan, search shield output, and request scoped context directly.
+**mcp** exposes Prismo as local tools so compatible agents can scan, search shield output, and request scoped context directly.
 **bridge** explains the optional tighter control layer for teams that want Prismo closer to the agent execution path.
 
 ---
@@ -75,7 +77,7 @@ from that point, on every machine running the connector:
 4. **verify** — after a repair, the waste rate for that cause is measured in your *later* sessions (14-day baseline, real before/after math). verdicts: `improved`, `no-change`, `regressed`.
 5. **adapt** — `improved` stays mild. `no-change`/`regressed` escalates to an aggressive tier (context firewall + tighter budgets). a cause that fails both tiers is held for your review instead of being retried forever — the one moment a human is genuinely needed, surfaced loudly.
 
-savings are reported in **dollars, verified** — converted with a model-aware blended rate weighted across your actual sessions — on the dashboard and via `prismo digest`.
+Before-and-after usage trends cannot establish causal savings. See the [evaluation protocol](v2-evaluation.md).
 
 and it learns across the fleet: anonymized repair verdicts (counts only, no repo/org identifiers) aggregate into priors, so when the fleet already knows mild repairs rarely fix a cause, your first repair starts at the tier that works. your own verdicts always outrank the fleet's.
 
@@ -111,25 +113,7 @@ enforcement fails open — malformed events or missing policy files allow the ca
 
 ---
 
-## new: optional bridge mode
-
-the background connector is the default. it observes local sessions, syncs safe aggregate telemetry, applies queued repairs, verifies the next sessions, and shows live events in the dashboard. it does not sit in front of every agent action.
-
-bridge mode is optional context for teams that want Prismo closer to the agent execution path, especially for live loop stopping:
-
-```bash
-npx getprismo bridge
-```
-
-- **Claude Code**: hard-block capable today through `npx getprismo enforce install`, which adds a `PreToolUse` hook that can deny blocked-context reads and repeated command loops before they run.
-- **Codex**: visible and repairable through local session logs, guardrails, shield, and MCP. universal hard-blocking needs Codex to run through a wrapper/bridge or expose a pre-tool hook.
-- **Cursor**: visible and repairable through local telemetry and staged repairs. universal hard-blocking needs Cursor to run through a wrapper/bridge or expose a pre-tool hook.
-
-that is why Prismo is not described as a proxy by default. connector mode is safer and simpler; bridge mode is the opt-in path when stronger live interception matters more than staying fully out of the agent execution path.
-
----
-
-## what prismodev catches
+## What Prismo catches
 
 - missing `.claudeignore` / `.cursorignore` (the biggest single fix for most repos)
 - lockfiles entering context (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`)
@@ -150,7 +134,7 @@ that is why Prismo is not described as a proxy by default. connector mode is saf
 run `npx getprismo doctor` on any repo. here's what it looks like on a real project:
 
 ```
-PrismoDev Doctor
+Prismo Doctor
 
 Before: 79/100 - Medium risk - 5 token leaks
 After:  91/100 - Low risk - 3 token leaks (+12)
@@ -188,7 +172,7 @@ doctor went from 79 to 91 in one run. the repo now has proper ignore files, comp
 
 `scan --usage` and `doctor` can also turn real session leaks into concrete ignore suggestions. if local Claude/Codex logs show `logs/debug.log`, `dist/app.js`, `package-lock.json`, source-stream dumps, or other noisy files repeatedly entering context, prismodev adds conservative `.claudeignore` / `.cursorignore` candidate rules instead of only reporting the problem.
 
-when you want PrismoDev to apply those ignore suggestions directly, use `npx getprismo doctor --apply-suggestions`. it appends only missing rules, writes `.claudeignore.prismo-backup` / `.cursorignore.prismo-backup` first, and still does not touch `CLAUDE.md`, `AGENTS.md`, `.gitignore`, or source code.
+when you want Prismo to apply those ignore suggestions directly, use `npx getprismo doctor --apply-suggestions`. it appends only missing rules, writes `.claudeignore.prismo-backup` / `.cursorignore.prismo-backup` first, and still does not touch `CLAUDE.md`, `AGENTS.md`, `.gitignore`, or source code.
 
 ---
 
@@ -243,7 +227,7 @@ not every token optimizer solves the same bottleneck. before stacking compressio
 npx getprismo scan --optimizer-fit
 ```
 
-PrismoDev scores your actual repo/session signals and recommends the right path:
+Prismo scores your actual repo/session signals and recommends the right path:
 
 ```text
 Prismo Optimizer Fit
@@ -267,7 +251,7 @@ Recommended Stack
    Category: output sandboxing (Prismo shield, context-mode, RTK, tokf, distill)
 ```
 
-This makes PrismoDev the measure-first layer: it tells you whether you need ignore cleanup, output sandboxing, code indexing, repo packing, instruction trimming, session splitting, or MCP/tool hygiene.
+This makes Prismo the measure-first layer: it tells you whether you need ignore cleanup, output sandboxing, code indexing, repo packing, instruction trimming, session splitting, or MCP/tool hygiene.
 
 For the short version:
 
@@ -278,7 +262,7 @@ npx getprismo scan --report-card
 That prints the simplest decision:
 
 ```text
-PrismoDev Report Card
+Prismo Report Card
 
 Biggest waste: Generated artifacts / ignore cleanup: High
 Start with: npx getprismo doctor --apply-suggestions --dry-run
@@ -709,7 +693,7 @@ Total lines added: 3812
 
 prismodev also tracks ai-generated files cursor is watching, files cursor deleted, conversation summaries, and model usage distribution across sessions.
 
-what cursor can't do vs claude code: cursor doesn't expose per-message token counts, exact api costs, or full conversation transcripts in its local data. that means live context pressure, loop detection, exact cost breakdowns, cache savings analysis, and shield don't apply the same way. this is a cursor limitation. prismodev gets about 60-65% feature parity with cursor compared to claude code/codex.
+what cursor can't do vs claude code: cursor doesn't expose per-message token counts, exact api costs, or full conversation transcripts in its local data. that means live context pressure, loop detection, exact cost breakdowns, cache savings analysis, and shield don't apply the same way. this is a cursor limitation.
 
 what cursor gives you that the others don't: ai authorship percentages per commit, tab vs composer vs human line counts, conversation summaries with tldr, and ai-generated file tracking with churn detection.
 
@@ -845,7 +829,7 @@ no install needed. npx runs it directly.
 | `protect` | one command for safe fixes, context packs, runtime enforcement, and connector setup |
 | `repair <cause\|auto>` | targeted repair for one waste cause; auto = planner picks with cooldowns and verdict feedback |
 | `enforce` | runtime enforcement of the context firewall via claude code hooks |
-| `digest` | verified-savings summary for the week, in dollars, ready for slack |
+| `digest` | weekly activity and estimates |
 | `watch` | live session monitoring with warnings |
 | `cc` | claude code cost breakdown |
 | `cc timeline` | session reconstruction with events |
@@ -868,9 +852,9 @@ no install needed. npx runs it directly.
 | `context` | print paste-ready prompt for agents |
 | `shield` | run noisy commands while keeping full output out of chat |
 | `agent` | claim and execute safe Prismo Cloud workspace actions locally |
-| `mcp` | expose PrismoDev tools over local MCP stdio |
+| `mcp` | expose Prismo tools over local MCP stdio |
 | `bridge` | explain optional bridge mode and live interception levels for Claude Code, Codex, and Cursor |
-| `setup` | detect tools, logs, proxy readiness |
+| `setup` | detect tools and local logs |
 | `usage` | show raw session token usage |
 | `init` | add npm scripts and .prismo/README.md |
 | `demo` | sample output without reading your repo |
@@ -1071,7 +1055,7 @@ Receipts record the repo ref, intended agent surfaces, source roots, omitted con
 ```
 local scan        heuristic repo/context risk, no keys needed
 local logs        exact when codex/claude session logs expose token fields
-prismo proxy      exact usage/cost when traffic routes through prismo base url
+
 ```
 
 prismodev reads local session data from:

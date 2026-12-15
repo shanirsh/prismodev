@@ -98,7 +98,8 @@ function prepare(output) {
   console.log('Prepared 48 planned attempts; no model calls were made.');
 }
 
-try {
+module.exports = { cases };
+if (require.main === module) try {
   const [arg, ...rest] = process.argv.slice(2);
   if (arg === '--grade') process.exitCode = grade(rest[0], rest.slice(1));
   else if (arg && rest.length === 0) prepare(path.resolve(arg));

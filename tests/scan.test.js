@@ -11,6 +11,30 @@ function tempRepo() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "prismo-dev-scan-"));
 }
 
+test("Codex counts distinct enabled server tables, not documentation or nested settings", () => {
+  const home = path.resolve("fixture-home");
+  const root = path.join(home, "project");
+  const files = new Map([
+    [path.join(home, ".codex", "config.toml"), [
+      "[mcp_servers.one]", "[mcp_servers.one.env]", "enabled = false",
+      "[mcp_servers.two]", "[mcp_servers.off]", "enabled = false # disabled",
+    ].join("\n")],
+    [path.join(root, ".codex", "config.toml"), [
+      "# [mcp_servers.example]", "[mcp_servers.one]", "[mcp_servers.two]",
+      "enabled = false", "[mcp_servers.'local.tools'] # local", '[mcp_servers."extra"]',
+    ].join("\n")],
+    [path.join(root, "AGENTS.md"), "[mcp_servers.example]\nUse mcp-server"],
+  ]);
+  const detector = require("../lib/prismo-dev/scan-detect")({
+    fs: { existsSync: file => files.has(file) }, path, os: { homedir: () => home },
+    readIfText: file => files.get(file), normalizeRel: rel => rel,
+  });
+  const result = detector.scanCodexConfig(root);
+  assert.equal(result.mcpServers, 3);
+  assert.ok(result.files.includes("AGENTS.md"));
+  assert.equal(detector.scanCodexConfig(home).mcpServers, 2);
+});
+
 test("flags oversized CLAUDE.md, missing .claudeignore, bloat dirs, and large files", () => {
   const root = tempRepo();
   fs.writeFileSync(path.join(root, ".gitignore"), "dist/\n", "utf8");
@@ -43,7 +67,7 @@ test("fix mode creates .claudeignore and report without overwriting existing rep
   assert.ok(fs.readFileSync(path.join(root, ".claudeignore"), "utf8").includes("node_modules/"));
   assert.ok(fs.readFileSync(path.join(root, ".cursorignore"), "utf8").includes("node_modules/"));
   assert.ok(fs.readFileSync(path.join(root, ".cursorignore"), "utf8").includes(".prismo/"));
-  assert.ok(fs.readFileSync(path.join(root, ".prismo", "prismo-dev-report.md"), "utf8").includes("PrismoDev Report"));
+  assert.ok(fs.readFileSync(path.join(root, ".prismo", "prismo-dev-report.md"), "utf8").includes("Prismo Report"));
   assert.ok(actions.some((action) => action.includes("Backed up existing report")));
   assert.ok(fs.readdirSync(path.join(root, ".prismo")).some((name) => name.startsWith("prismo-dev-report.md.") && name.endsWith(".bak")));
 });
@@ -191,7 +215,7 @@ test("writeReport generates markdown with Claude and Codex recommendations", () 
   const { reportPath } = writeReport(result);
   const report = fs.readFileSync(reportPath, "utf8");
 
-  assert.ok(report.includes("# PrismoDev Report"));
+  assert.ok(report.includes("# Prismo Report"));
   assert.ok(report.includes("Executive Summary"));
   assert.ok(report.includes("Claude Code Findings"));
   assert.ok(report.includes("OpenAI/Codex Findings"));
@@ -235,7 +259,7 @@ test("scan --simple prints plain-English output and does not write a report", ()
   );
 
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.includes("PrismoDev Simple Scan"));
+  assert.ok(result.stdout.includes("Prismo Simple Scan"));
   assert.ok(result.stdout.includes("Plain English:"));
   assert.ok(result.stdout.includes("does not need API keys"));
   assert.equal(fs.existsSync(path.join(root, ".prismo", "prismo-dev-report.md")), false);
@@ -249,7 +273,7 @@ test("demo command is safe for first-time users", () => {
   );
 
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.stdout.includes("PrismoDev"));
+  assert.ok(result.stdout.includes("Prismo"));
   assert.ok(result.stdout.includes("Try it on your repo"));
   assert.ok(result.stdout.includes("npx getprismo doctor"));
   assert.ok(result.stdout.includes("npx getprismo watch"));
@@ -327,7 +351,7 @@ test("scan --optimizer-fit recommends the right optimization path", () => {
     { encoding: "utf8", env }
   );
   assert.equal(reportCard.status, 0, reportCard.stderr);
-  assert.ok(reportCard.stdout.includes("PrismoDev Report Card"));
+  assert.ok(reportCard.stdout.includes("Prismo Report Card"));
   assert.ok(reportCard.stdout.includes("Biggest waste"));
   assert.equal(fs.existsSync(path.join(root, ".prismo", "prismo-dev-report.md")), false);
 });

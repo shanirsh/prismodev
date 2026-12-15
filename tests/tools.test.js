@@ -49,7 +49,7 @@ test("command-specific help and demo mode are available", () => {
     { encoding: "utf8" }
   );
   assert.equal(help.status, 0, help.stderr);
-  assert.ok(help.stdout.includes("PrismoDev"));
+  assert.ok(help.stdout.includes("Prismo"));
   assert.ok(help.stdout.includes("--usage reads local Codex/Claude Code logs"));
 
   const setupHelp = spawnSync(
@@ -58,7 +58,7 @@ test("command-specific help and demo mode are available", () => {
     { encoding: "utf8" }
   );
   assert.equal(setupHelp.status, 0, setupHelp.stderr);
-  assert.ok(setupHelp.stdout.includes("PrismoDev Setup"));
+  assert.ok(setupHelp.stdout.includes("Prismo Setup"));
   assert.ok(setupHelp.stdout.includes("read-only"));
 
   const demo = spawnSync(
@@ -67,7 +67,7 @@ test("command-specific help and demo mode are available", () => {
     { encoding: "utf8" }
   );
   assert.equal(demo.status, 0, demo.stderr);
-  assert.ok(demo.stdout.includes("PrismoDev"));
+  assert.ok(demo.stdout.includes("Prismo"));
   assert.ok(demo.stdout.includes("Try it on your repo"));
 });
 
