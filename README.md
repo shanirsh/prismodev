@@ -22,14 +22,15 @@ Use `npx getprismo shield last` to inspect the latest capture. Treat local comma
 This was one local development run, not a benchmark of billed tokens or task cost.
 Results depend on the command, agent and follow-up reads.
 
-## Prepare a task
+## Prepare a task (experimental)
 
 Run `npx getprismo prep fix login redirect` from the repository root for a short agent prompt.
 Prismo ranks paths and checks local declarations and test titles for line hints.
 The prompt includes at most one source hint. With weak or ambiguous matches it
 returns the task alone. Append `--json` for scope, line numbers, a possible related
 test and an existing context pack when available. Matches are suggestions, not
-proof of relevance. Prep does not edit files or launch an agent.
+proof of relevance. Prep does not edit files or launch an agent. Savings are not
+yet proven: early paired tests with Claude were mixed.
 
 ## Find other sources of token use
 
