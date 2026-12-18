@@ -12,6 +12,10 @@ npx getprismo shield -- npm test
 Shield runs the command. Short output passes through. For noisy test runs, it summarizes totals and highlights errors.
 Use `npx getprismo shield last` to inspect the latest capture. Treat local command output as sensitive.
 
+In Claude Code, `npx getprismo protect` installs hooks that run unfiltered test and build
+commands through Shield automatically. Claude Code's own permission rules still apply.
+Set `PRISMO_AUTOSHIELD_MODE=off` to turn this off.
+
 ### One passing npm test run
 
 | Output | Bytes | Estimated tokens |
