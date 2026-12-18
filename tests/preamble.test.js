@@ -23,18 +23,20 @@ test("a probe that grows never yields a negative layer", () => {
   assert.equal(m.layers.find((l) => l.key === "mcp").tokens, 0);
 });
 
-test("session cost is one cache write plus reads on later requests", () => {
-  const pricing = { cacheWrite: 2.5, cacheRead: 0.1 };
-  assert.equal(preamble.sessionCost(1e6, pricing, 1), 2.5);
-  assert.ok(Math.abs(preamble.sessionCost(1e6, pricing, 10) - 3.4) < 1e-9);
+test("cold session writes the 1-hour cache at 2x input; warm session only reads", () => {
+  const pricing = { input: 2, cacheWrite: 2.5, cacheRead: 0.1 };
+  assert.equal(preamble.sessionCost(1e6, pricing, 1), 4);
+  assert.ok(Math.abs(preamble.sessionCost(1e6, pricing, 10) - 4.9) < 1e-9);
+  assert.ok(Math.abs(preamble.sessionCost(1e6, pricing, 10, true) - 1.0) < 1e-9);
 });
 
 test("report prices removable MCP and connector context, monthly when asked", () => {
   const m = preamble.measure("/repo", { probe: (p) => SIZES[p.key] });
   const r = preamble.report(m, { requests: 10, sessionsPerMonth: 100, pricingKey: "sonnet-5.5" });
   assert.equal(r.removableTokens, 29000);
-  assert.ok(Math.abs(r.removableCostPerSession - 0.029 * 3.4) < 1e-9);
-  assert.ok(Math.abs(r.removableCostPerMonth - 100 * 0.029 * 3.4) < 1e-9);
+  assert.ok(Math.abs(r.removableCostPerSession - 0.029 * 4.9) < 1e-9);
+  assert.ok(Math.abs(r.removableCostPerSessionWarm - 0.029 * 1.0) < 1e-9);
+  assert.ok(Math.abs(r.removableCostPerMonth - 100 * 0.029 * 4.9) < 1e-9);
   const text = preamble.renderReport(r, { plugins: ["vercel@claude-plugins-official"] });
   assert.match(text, /ENABLE_CLAUDEAI_MCP_SERVERS=false claude/);
   assert.match(text, /--disable-plugins vercel@claude-plugins-official/);
