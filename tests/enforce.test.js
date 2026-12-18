@@ -6,6 +6,15 @@ const test = require("node:test");
 
 const createEnforce = require("../lib/prismo-dev/enforce");
 
+// Loop and firewall tests check deny/allow only; auto-shield has its own tests below.
+process.env.PRISMO_AUTOSHIELD_MODE = "off";
+
+function withAutoShield(mode, fn) {
+  const previous = process.env.PRISMO_AUTOSHIELD_MODE;
+  process.env.PRISMO_AUTOSHIELD_MODE = mode;
+  try { return fn(); } finally { process.env.PRISMO_AUTOSHIELD_MODE = previous; }
+}
+
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "prismo-enforce-"));
 }
@@ -256,3 +265,57 @@ test("uninstall removes only the prismo hook; status reports state", () => {
   assert.equal(after.hooks.PreToolUse[0].hooks[0].command, "./scripts/lint.sh");
   assert.equal(enforce.runEnforceStatus(root).installed, false);
 });
+
+test("auto-shield rewrites a noisy test run without granting permission", () => withAutoShield("on", () => {
+  const root = tempDir();
+  const enforce = enforceWith({ NPX_COMMAND: "npx getprismo" });
+  const out = enforce.decidePreToolUse(root, readEvent(root, "Bash", { command: "python3 -m pytest -q", description: "run tests" }));
+  assert.equal(out.hookSpecificOutput.hookEventName, "PreToolUse");
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+  assert.equal(out.hookSpecificOutput.updatedInput.command, "npx getprismo shield -- sh -c 'python3 -m pytest -q'");
+  assert.equal(out.hookSpecificOutput.updatedInput.description, "run tests");
+  const events = fs.readFileSync(path.join(root, ".prismo", "interventions.jsonl"), "utf8");
+  assert.match(events, /"intervention":"auto-shield".*"applied":true/);
+}));
+
+test("auto-shield leaves filtered, redirected, already-shielded and ordinary commands alone", () => withAutoShield("on", () => {
+  const root = tempDir();
+  const enforce = enforceWith();
+  for (const command of ["pytest | tail -5", "npm test > out.txt", "npx getprismo shield -- npm test", "git status", "grep pytest README.md", "npm install", "jest --watch", "npm test &"]) {
+    assert.equal(enforce.decidePreToolUse(root, readEvent(root, "Bash", { command })), null, command);
+  }
+}));
+
+test("auto-shield quoting round-trips through the post hook", () => {
+  const enforce = enforceWith({ NPX_COMMAND: "npx getprismo" });
+  for (const command of ["pytest -k \"it's\"", "cd pkg && npm test", "CI=1 npx vitest run"]) {
+    const wrapped = enforce.autoShieldCommand(command);
+    assert.ok(wrapped, command);
+    assert.equal(enforce.unwrapAutoShield(wrapped), command);
+  }
+});
+
+test("auto-shield shadow mode records but does not rewrite; off does nothing", () => {
+  const root = tempDir();
+  const enforce = enforceWith();
+  withAutoShield("shadow", () => assert.equal(enforce.decidePreToolUse(root, readEvent(root, "Bash", { command: "npm test" })), null));
+  const events = fs.readFileSync(path.join(root, ".prismo", "interventions.jsonl"), "utf8");
+  assert.match(events, /"intervention":"auto-shield","mode":"shadow","applied":false/);
+  const other = tempDir();
+  withAutoShield("off", () => assert.equal(enforce.decidePreToolUse(other, readEvent(other, "Bash", { command: "npm test" })), null));
+  assert.equal(fs.existsSync(path.join(other, ".prismo", "interventions.jsonl")), false);
+});
+
+test("loop breaker still sees failures of an auto-shielded command", () => withAutoShield("on", () => {
+  const root = tempDir();
+  const enforce = enforceWith({ NPX_COMMAND: "npx getprismo" });
+  const wrapped = enforce.autoShieldCommand("npm test");
+  let out;
+  for (let i = 0; i < 3; i += 1) {
+    out = enforce.decidePreToolUse(root, readEvent(root, "Bash", { command: "npm test" }));
+    assert.equal(out.hookSpecificOutput.updatedInput.command, wrapped);
+    enforce.decidePostToolUse(root, JSON.stringify({ session_id: "session-1", cwd: root, tool_name: "Bash", tool_input: { command: wrapped }, tool_response: { exit_code: 1 } }));
+  }
+  out = enforce.decidePreToolUse(root, readEvent(root, "Bash", { command: "npm test" }));
+  assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
+}));
