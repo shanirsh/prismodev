@@ -26,6 +26,24 @@ Set `PRISMO_AUTOSHIELD_MODE=off` to turn this off.
 This was one local development run, not a benchmark of billed tokens or task cost.
 Results depend on the command, agent and follow-up reads.
 
+## Measure Claude Code's fixed context
+
+```sh
+npx getprismo preamble --measure
+```
+
+Claude Code sends a fixed block of context on every request before any work:
+its system prompt, tools, MCP servers, claude.ai connectors, plugins, skills,
+CLAUDE.md and memory. This command sizes each layer with five one-word Haiku
+requests on your own login, and estimates the cost per session.
+`--disable-plugins name@marketplace` turns plugins off for one repo, in the
+uncommitted `.claude/settings.local.json`. Global settings are never edited.
+
+On one developer machine the fixed context was 60,335 tokens, 29,143 of them
+MCP servers and connectors. In a small, unregistered pilot on 8 bug-fix tasks,
+switching off the unused connectors and plugin cut estimated cost by 44%
+(95% CI 15-60%). A larger study is under way; treat this as a lead, not a result.
+
 ## Prepare a task (experimental)
 
 Run `npx getprismo prep fix login redirect` from the repository root for a short agent prompt.
